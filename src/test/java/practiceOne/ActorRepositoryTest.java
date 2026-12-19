@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
@@ -22,8 +23,9 @@ class ActorRepositoryTest {
     void setUp() throws SQLException {
         connection = DriverManager.getConnection("jdbc:h2:mem:sakila;MODE=MySQL", "sa", "");
         try (Statement stmt = connection.createStatement()) {
+            // VARCHAR_IGNORECASE mirrors the case-insensitive collation sakila uses in MySQL.
             stmt.execute("CREATE TABLE actor (actor_id INT PRIMARY KEY, "
-                    + "first_name VARCHAR(45), last_name VARCHAR(45))");
+                    + "first_name VARCHAR_IGNORECASE(45), last_name VARCHAR_IGNORECASE(45))");
             stmt.execute("INSERT INTO actor VALUES "
                     + "(3, 'ED', 'CHASE'), (1, 'PENELOPE', 'GUINESS'), (2, 'NICK', 'WAHLBERG')");
         }
@@ -56,5 +58,56 @@ class ActorRepositoryTest {
     @Test
     void negativeLimitIsRejected() {
         assertThrows(IllegalArgumentException.class, () -> repository.firstActors(-1));
+    }
+
+    @Test
+    void findsByLastNamePrefixSortedByLastThenFirstName() throws SQLException {
+        addActor(4, "JENNIFER", "DAVIS");
+        addActor(5, "SUSAN", "DAVIS");
+        addActor(6, "JAMES", "DAVID");
+        addActor(7, "ANNA", "MCDAVID");
+
+        assertEquals(List.of("JAMES DAVID", "JENNIFER DAVIS", "SUSAN DAVIS"),
+                repository.findByLastNamePrefix(" dav "));
+    }
+
+    @Test
+    void searchWithoutMatchesReturnsEmptyList() throws SQLException {
+        assertEquals(List.of(), repository.findByLastNamePrefix("ZZZ"));
+    }
+
+    @Test
+    void wildcardsAreMatchedLiterally() throws SQLException {
+        addActor(4, "PERCENT", "%SIGN");
+        addActor(5, "UNDER", "_SCORE");
+        addActor(6, "BANG", "!MARK");
+
+        assertEquals(List.of("PERCENT %SIGN"), repository.findByLastNamePrefix("%"));
+        assertEquals(List.of("UNDER _SCORE"), repository.findByLastNamePrefix("_"));
+        assertEquals(List.of("BANG !MARK"), repository.findByLastNamePrefix("!"));
+    }
+
+    @Test
+    void quotesInSearchTextAreTreatedAsData() throws SQLException {
+        addActor(4, "PETER", "O'TOOLE");
+
+        assertEquals(List.of("PETER O'TOOLE"), repository.findByLastNamePrefix("O'"));
+        assertEquals(List.of(), repository.findByLastNamePrefix("' OR '1'='1"));
+    }
+
+    @Test
+    void blankSearchIsRejected() {
+        assertThrows(IllegalArgumentException.class, () -> repository.findByLastNamePrefix(" "));
+        assertThrows(IllegalArgumentException.class, () -> repository.findByLastNamePrefix(null));
+    }
+
+    private void addActor(int id, String firstName, String lastName) throws SQLException {
+        try (PreparedStatement stmt =
+                     connection.prepareStatement("INSERT INTO actor VALUES (?, ?, ?)")) {
+            stmt.setInt(1, id);
+            stmt.setString(2, firstName);
+            stmt.setString(3, lastName);
+            stmt.executeUpdate();
+        }
     }
 }

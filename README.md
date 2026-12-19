@@ -1,6 +1,6 @@
 # MySQL Practice With Java
 
-A small Java app that connects to the MySQL [sakila sample database](https://dev.mysql.com/doc/sakila/en/) with plain JDBC, counts the actors and prints the first five.
+A small Java app that connects to the MySQL [sakila sample database](https://dev.mysql.com/doc/sakila/en/) with plain JDBC, counts the actors and prints the first five. It can also search actors by last name.
 
 ## Tech
 
@@ -33,4 +33,10 @@ Tests use an in-memory H2 database, so no MySQL server is needed to run them.
 ```bash
 export MYSQL_PASSWORD=your-password
 mvn -q compile exec:java
+```
+
+Search by the start of a last name (upper/lower case does not matter):
+
+```bash
+mvn -q compile exec:java -Dexec.args="dav"
 ```
