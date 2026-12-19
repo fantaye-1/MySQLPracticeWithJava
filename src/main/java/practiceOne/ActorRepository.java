@@ -33,13 +33,38 @@ public class ActorRepository {
         String sql = "SELECT first_name, last_name FROM actor ORDER BY actor_id LIMIT ?";
         try (PreparedStatement stmt = connection.prepareStatement(sql)) {
             stmt.setInt(1, limit);
-            try (ResultSet rs = stmt.executeQuery()) {
-                List<String> names = new ArrayList<>();
-                while (rs.next()) {
-                    names.add(rs.getString("first_name") + " " + rs.getString("last_name"));
-                }
-                return names;
+            return readNames(stmt);
+        }
+    }
+
+    /**
+     * Returns the actors whose last name starts with {@code prefix} as "FIRST LAST",
+     * ordered by last name, then first name. Upper/lower case is ignored with sakila's
+     * default collation. {@code %} and {@code _} are matched literally, not as wildcards.
+     */
+    public List<String> findByLastNamePrefix(String prefix) throws SQLException {
+        if (prefix == null || prefix.isBlank()) {
+            throw new IllegalArgumentException("prefix must not be blank");
+        }
+        String sql = "SELECT first_name, last_name FROM actor WHERE last_name LIKE ? ESCAPE '!' "
+                + "ORDER BY last_name, first_name, actor_id";
+        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
+            stmt.setString(1, escapeLike(prefix.trim()) + "%");
+            return readNames(stmt);
+        }
+    }
+
+    private static String escapeLike(String text) {
+        return text.replace("!", "!!").replace("%", "!%").replace("_", "!_");
+    }
+
+    private static List<String> readNames(PreparedStatement stmt) throws SQLException {
+        try (ResultSet rs = stmt.executeQuery()) {
+            List<String> names = new ArrayList<>();
+            while (rs.next()) {
+                names.add(rs.getString("first_name") + " " + rs.getString("last_name"));
             }
+            return names;
         }
     }
 }
