@@ -28,6 +28,12 @@ class ActorRepositoryTest {
                     + "first_name VARCHAR_IGNORECASE(45), last_name VARCHAR_IGNORECASE(45))");
             stmt.execute("INSERT INTO actor VALUES "
                     + "(3, 'ED', 'CHASE'), (1, 'PENELOPE', 'GUINESS'), (2, 'NICK', 'WAHLBERG')");
+            stmt.execute("CREATE TABLE film (film_id INT PRIMARY KEY, title VARCHAR(128))");
+            stmt.execute("INSERT INTO film VALUES "
+                    + "(1, 'ACADEMY DINOSAUR'), (23, 'ANACONDA CONFESSIONS'), (2, 'ACE GOLDFINGER')");
+            stmt.execute("CREATE TABLE film_actor (actor_id INT, film_id INT, "
+                    + "PRIMARY KEY (actor_id, film_id))");
+            stmt.execute("INSERT INTO film_actor VALUES (1, 23), (1, 1), (2, 2)");
         }
         repository = new ActorRepository(connection);
     }
@@ -35,6 +41,8 @@ class ActorRepositoryTest {
     @AfterEach
     void tearDown() throws SQLException {
         try (Statement stmt = connection.createStatement()) {
+            stmt.execute("DROP TABLE film_actor");
+            stmt.execute("DROP TABLE film");
             stmt.execute("DROP TABLE actor");
         }
         connection.close();
@@ -99,6 +107,25 @@ class ActorRepositoryTest {
     void blankSearchIsRejected() {
         assertThrows(IllegalArgumentException.class, () -> repository.findByLastNamePrefix(" "));
         assertThrows(IllegalArgumentException.class, () -> repository.findByLastNamePrefix(null));
+    }
+
+    @Test
+    void listsFilmTitlesForActorSortedByTitle() throws SQLException {
+        assertEquals(List.of("ACADEMY DINOSAUR", "ANACONDA CONFESSIONS"),
+                repository.filmTitlesForActor(1));
+        assertEquals(List.of("ACE GOLDFINGER"), repository.filmTitlesForActor(2));
+    }
+
+    @Test
+    void actorWithoutFilmsOrUnknownActorHasNoFilms() throws SQLException {
+        assertEquals(List.of(), repository.filmTitlesForActor(3));
+        assertEquals(List.of(), repository.filmTitlesForActor(999));
+    }
+
+    @Test
+    void nonPositiveActorIdIsRejected() {
+        assertThrows(IllegalArgumentException.class, () -> repository.filmTitlesForActor(0));
+        assertThrows(IllegalArgumentException.class, () -> repository.filmTitlesForActor(-5));
     }
 
     private void addActor(int id, String firstName, String lastName) throws SQLException {

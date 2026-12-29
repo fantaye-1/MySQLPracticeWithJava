@@ -8,6 +8,7 @@ import java.util.List;
 /**
  * Connects to the MySQL sakila sample database and prints a few actors, or, when
  * arguments are given, the actors whose last name starts with that text.
+ * {@code --films <actorId>} prints the films that actor appears in.
  * Connection settings come from environment variables, see {@link DbConfig}.
  */
 public class MySQLPracticeOne {
@@ -29,7 +30,17 @@ public class MySQLPracticeOne {
 
             ActorRepository actors = new ActorRepository(connection);
             String search = String.join(" ", args).trim();
-            if (search.isEmpty()) {
+            if (args.length > 0 && args[0].equals("--films")) {
+                Integer actorId = parseActorId(args);
+                if (actorId == null) {
+                    System.err.println("Usage: --films <actorId>  (a positive whole number)");
+                    System.exit(2);
+                    return;
+                }
+                List<String> titles = actors.filmTitlesForActor(actorId);
+                System.out.println("Films for actor " + actorId + ": " + titles.size());
+                printNames(titles);
+            } else if (search.isEmpty()) {
                 System.out.println("Actors in database: " + actors.countActors());
                 System.out.println("First 5 actors:");
                 printNames(actors.firstActors(5));
@@ -42,6 +53,19 @@ public class MySQLPracticeOne {
         } catch (SQLException e) {
             System.err.println("Database error: " + e.getMessage());
             System.exit(1);
+        }
+    }
+
+    /** Returns the actor id after {@code --films}, or null if it is missing or not a positive number. */
+    static Integer parseActorId(String[] args) {
+        if (args.length != 2) {
+            return null;
+        }
+        try {
+            int id = Integer.parseInt(args[1].trim());
+            return id > 0 ? id : null;
+        } catch (NumberFormatException e) {
+            return null;
         }
     }
 

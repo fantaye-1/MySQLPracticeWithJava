@@ -54,6 +54,29 @@ public class ActorRepository {
         }
     }
 
+    /**
+     * Returns the titles of the films the actor with {@code actorId} appears in, sorted by
+     * title. Returns an empty list if the actor has no films or does not exist.
+     */
+    public List<String> filmTitlesForActor(int actorId) throws SQLException {
+        if (actorId <= 0) {
+            throw new IllegalArgumentException("actorId must be positive");
+        }
+        String sql = "SELECT f.title FROM film f "
+                + "JOIN film_actor fa ON fa.film_id = f.film_id "
+                + "WHERE fa.actor_id = ? ORDER BY f.title, f.film_id";
+        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
+            stmt.setInt(1, actorId);
+            try (ResultSet rs = stmt.executeQuery()) {
+                List<String> titles = new ArrayList<>();
+                while (rs.next()) {
+                    titles.add(rs.getString("title"));
+                }
+                return titles;
+            }
+        }
+    }
+
     private static String escapeLike(String text) {
         return text.replace("!", "!!").replace("%", "!%").replace("_", "!_");
     }

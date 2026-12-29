@@ -1,6 +1,6 @@
 # MySQL Practice With Java
 
-A small Java app that connects to the MySQL [sakila sample database](https://dev.mysql.com/doc/sakila/en/) with plain JDBC, counts the actors and prints the first five. It can also search actors by last name.
+A small Java app that connects to the MySQL [sakila sample database](https://dev.mysql.com/doc/sakila/en/) with plain JDBC, counts the actors and prints the first five. It can also search actors by last name and list the films an actor appears in.
 
 ## Tech
 
@@ -39,4 +39,10 @@ Search by the start of a last name (upper/lower case does not matter):
 
 ```bash
 mvn -q compile exec:java -Dexec.args="dav"
+```
+
+List the films an actor appears in, by actor id (sorted by title):
+
+```bash
+mvn -q compile exec:java -Dexec.args="--films 1"
 ```
